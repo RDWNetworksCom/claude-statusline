@@ -4,7 +4,7 @@ A muted, two-line status line for [Claude Code](https://code.claude.com). Colour
 
 ```
 ◆ Opus 5.5 medium /    200k    34% / 12m34s $0.50 / 5h:35% 2h14m↻ / 7d:12%
-⎇main* / +10 -2 / myproject
+⎇ main* / +10 -2 / myproject
 ```
 
 **Line 1:** model and effort level / context bar (window size inside, % used after) / session time and cost / 5-hour limit with reset countdown / 7-day limit

@@ -5,7 +5,7 @@
 #
 # Output (colour only appears for warnings):
 #   Line 1: ◆ model effort / context bar % / time cost / 5h:% reset↻ / 7d:%
-#   Line 2: ⎇branch* / +added -removed / directory
+#   Line 2: ⎇ branch* / +added -removed / directory
 #
 # Environment variables:
 #   CLAUDE_STATUSLINE_ASCII=1     plain ASCII glyphs
