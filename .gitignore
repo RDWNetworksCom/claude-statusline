@@ -1,0 +1,7 @@
+# Allowlist: everything is ignored unless listed below.
+*
+!.gitignore
+!README.md
+!LICENSE
+!install.sh
+!statusline.sh
