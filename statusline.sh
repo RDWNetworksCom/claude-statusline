@@ -1,21 +1,23 @@
 #!/usr/bin/env bash
-# ~/.claude/statusline.sh — Claude Code session status line (aesthetic edition)
+# statusline.sh — muted two-line status line for Claude Code
+# https://github.com/RDWNetworksCom/claude-statusline
+# Based on kcchien/claude-code-statusline (MIT).
 #
-# 三行輸出：
-#   第一行：◆ 模型 │ 漸層進度條 百分比 │ 費用 │ 時間 │ 速率限制
-#   第二行：⎇分支* │ +增/-減 │ 目錄
-#   第三行：❯ 提示符（顏色跟上下文用量連動）
+# Output (colour only appears for warnings):
+#   Line 1: ◆ model effort / context bar % / time cost / 5h:% reset↻ / 7d:%
+#   Line 2: ⎇branch* / +added -removed / directory
 #
-# 環境變數：
-#   CLAUDE_STATUSLINE_ASCII=1     退回純 ASCII
-#   CLAUDE_STATUSLINE_NERDFONT=1  啟用 Nerd Font 圖示
-#   CLAUDE_STATUSLINE_POWERLINE=1 啟用 Powerline 分隔符（預設跟隨 NERDFONT）
-#   COLORTERM=truecolor|24bit     系統自動設定，啟用真彩色漸層
+# Environment variables:
+#   CLAUDE_STATUSLINE_ASCII=1     plain ASCII glyphs
+#   CLAUDE_STATUSLINE_NERDFONT=1  Nerd Font icons
+#   CLAUDE_STATUSLINE_POWERLINE=1 Powerline glyphs (defaults to NERDFONT)
+#   CLAUDE_STATUSLINE_SEP=...     separator (default /)
+#   COLORTERM=truecolor|24bit     set by most terminals; exact accent colour
 
 set -euo pipefail
 
 # ═══════════════════════════════════════════════════════════════
-# 環境偵測
+# Environment detection
 # ═══════════════════════════════════════════════════════════════
 
 USE_ASCII="${CLAUDE_STATUSLINE_ASCII:-0}"
@@ -27,7 +29,7 @@ if [[ "${COLORTERM:-}" == "truecolor" || "${COLORTERM:-}" == "24bit" ]]; then
 fi
 
 # ═══════════════════════════════════════════════════════════════
-# 色彩與符號
+# Colours and glyphs
 # ═══════════════════════════════════════════════════════════════
 
 RST='\033[0m'
@@ -46,12 +48,11 @@ ADD='\033[38;5;71m'      # lines added (muted green)
 DEL='\033[38;5;167m'     # lines removed (muted red)
 CYAN="$FG"; BLUE="$FG"; GRAY="$FG"; GREEN="$FG"; MAGENTA="$ORANGE"; PURPLE="$FG"; DIM="$SEPC"
 
-# 符號集
+# Glyph sets
 if [[ "$USE_ASCII" == "1" ]]; then
   S_BRAND="<>"
   S_BRANCH=">"
   S_WARN="!"
-  S_PROMPT=">"
   S_TIME=""
   S_COST=""
   SEP=" | "
@@ -59,7 +60,6 @@ elif [[ "$USE_NERDFONT" == "1" ]]; then
   S_BRAND="◆"
   S_BRANCH=" "
   S_WARN=" 󰀦"
-  S_PROMPT="❯"
   S_TIME="󰔟 "
   S_COST=" "
   if [[ "$USE_POWERLINE" == "1" ]]; then
@@ -71,7 +71,6 @@ else
   S_BRAND="◆"
   S_BRANCH="⎇"
   S_WARN=" ⚠"
-  S_PROMPT="❯"
   S_TIME=""
   S_COST=""
   if [[ "$USE_POWERLINE" == "1" ]]; then
@@ -82,7 +81,7 @@ else
 fi
 
 # ═══════════════════════════════════════════════════════════════
-# 降級輸出
+# Fallback output
 # ═══════════════════════════════════════════════════════════════
 
 fallback_prompt() {
@@ -93,7 +92,7 @@ fallback_prompt() {
 command -v jq &>/dev/null || fallback_prompt "─ │ jq not found"
 
 # ═══════════════════════════════════════════════════════════════
-# 讀取 JSON（單次 jq）
+# Read session JSON (single jq call)
 # ═══════════════════════════════════════════════════════════════
 
 input=$(cat)
@@ -139,7 +138,7 @@ parsed=$(echo "$input" | jq -r '
 } <<< "$parsed"
 
 # ═══════════════════════════════════════════════════════════════
-# 模型
+# Model and effort
 # ═══════════════════════════════════════════════════════════════
 
 model="${model_name:-─}"
@@ -157,7 +156,7 @@ case "${effort_level:-}" in
 esac
 
 # ═══════════════════════════════════════════════════════════════
-# 上下文進度條
+# Context bar
 # ═══════════════════════════════════════════════════════════════
 
 pct_int=${ctx_pct%.*}
@@ -204,21 +203,12 @@ for (( i=0; i<BAR_W; i++ )); do
 done
 bar+="${RST}"
 
-# 警告符號
+# Warning glyph
 ctx_warn=""
 if (( pct_int >= 90 )); then ctx_warn="${ctx_color}${S_WARN}${RST}"; fi
 
-# 上下文視窗大小（僅在 model display_name 不包含 context 資訊時才顯示）
-ctx_size_int=${ctx_size:-0}
-ctx_label=""
-if [[ "$model" != *context* && "$model" != *Context* ]]; then
-  if (( ctx_size_int >= 1000000 )); then ctx_label=" ${GRAY}1M${RST}"
-  elif (( ctx_size_int >= 200000 )); then ctx_label=" ${GRAY}200k${RST}"
-  fi
-fi
-
 # ═══════════════════════════════════════════════════════════════
-# 費用
+# Cost
 # ═══════════════════════════════════════════════════════════════
 
 cost_val="${cost:-0}"
@@ -229,7 +219,7 @@ cost_int=${cost_int:-0}
 cost_color="$FG"
 
 # ═══════════════════════════════════════════════════════════════
-# 經過時間（零值智慧隱藏）
+# Elapsed time (hidden when zero)
 # ═══════════════════════════════════════════════════════════════
 
 dur_ms=${duration_ms:-0}
@@ -238,7 +228,7 @@ if (( dur_ms > 0 )); then
   dur_sec=$((dur_ms / 1000))
   dur_min=$((dur_sec / 60))
   dur_s=$((dur_sec % 60))
-  # 格式化後仍為 0m0s 就不顯示（session 啟動初期 dur_ms 可能是幾百毫秒）
+  # Hide 0m0s (early in a session dur_ms may be only a few hundred ms)
   if (( dur_min > 0 || dur_s > 0 )); then
     if (( dur_min >= 60 )); then dur_txt=$(printf '%dh%02dm' $((dur_min / 60)) $((dur_min % 60)))
     else dur_txt="${dur_min}m${dur_s}s"; fi
@@ -247,7 +237,7 @@ if (( dur_ms > 0 )); then
 fi
 
 # ═══════════════════════════════════════════════════════════════
-# Git 分支與髒標記（帶快取）
+# Git branch and dirty marker (cached)
 # ═══════════════════════════════════════════════════════════════
 
 GIT_CACHE="/tmp/claude-statusline-git-cache-$(id -u)-$(printf %s "${cwd_full:-.}" | cksum | cut -d" " -f1)"
@@ -291,7 +281,7 @@ if [[ -n "${cwd_full:-}" && -d "${cwd_full:-}" ]]; then
 fi
 
 # ═══════════════════════════════════════════════════════════════
-# 行數增減（零值智慧隱藏）
+# Lines added/removed (hidden when zero)
 # ═══════════════════════════════════════════════════════════════
 
 lines_add=${lines_add:-0}
@@ -302,7 +292,7 @@ if (( lines_add > 0 || lines_rm > 0 )); then
 fi
 
 # ═══════════════════════════════════════════════════════════════
-# 速率限制（條件顯示）
+# Rate limits (shown when present)
 # ═══════════════════════════════════════════════════════════════
 
 rate_section=""
@@ -347,15 +337,7 @@ if [[ -n "$rate_parts" ]]; then
 fi
 
 # ═══════════════════════════════════════════════════════════════
-# 動態提示符（顏色跟上下文用量連動）
-# ═══════════════════════════════════════════════════════════════
-
-if (( pct_int >= 90 )); then prompt_color="$RED"
-elif (( pct_int >= 70 )); then prompt_color="$YELLOW"
-else prompt_color="$GREEN"; fi
-
-# ═══════════════════════════════════════════════════════════════
-# 組裝第一行
+# Assemble line 1
 # ═══════════════════════════════════════════════════════════════
 
 line1="${TERRA}${S_BRAND}${RST} ${BOLD}${CYAN}${model}${RST}${effort_section}"
@@ -364,7 +346,7 @@ line1+="${SEP}${dur_section}${cost_color}${S_COST}\$${cost_fmt}${RST}"
 line1+="${rate_section}"
 
 # ═══════════════════════════════════════════════════════════════
-# 組裝第二行
+# Assemble line 2
 # ═══════════════════════════════════════════════════════════════
 
 parts=()
@@ -376,7 +358,7 @@ if [[ -n "$lines_section" ]]; then
 fi
 parts+=("${BLUE}${dir}${RST}")
 
-# Agent / Worktree 指示器（僅在非主 session 時顯示）
+# Agent / worktree indicator (only outside the main session)
 if [[ -n "${wt_name:-}" ]]; then
   parts+=("${YELLOW}⚙ worktree:${wt_name}${RST}")
 elif [[ -n "${agent_name:-}" ]]; then
@@ -392,8 +374,8 @@ for i in "${!parts[@]}"; do
 done
 
 # ═══════════════════════════════════════════════════════════════
-# 輸出
+# Output
 # ═══════════════════════════════════════════════════════════════
 
-# 只輸出兩行（Claude Code 有自己的輸入提示符，不需要我們的 ❯）
+# Two lines only (Claude Code draws its own input prompt)
 printf '%b\n%b' "$line1" "$line2"
