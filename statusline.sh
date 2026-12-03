@@ -89,7 +89,7 @@ elif [[ "$USE_NERDFONT" == "1" ]]; then
   fi
 else
   S_BRAND="◆"
-  S_BRANCH="⎇"
+  S_BRANCH="⎇ "
   S_WARN=" ⚠"
   S_TIME=""
   S_COST=""
