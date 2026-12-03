@@ -37,4 +37,4 @@ This puts `statusline.sh` in `~/.claude/` and sets `statusLine` in `~/.claude/se
 | `CLAUDE_STATUSLINE_SEP=…` | separator (default `/`) |
 
 ## Credits
-Based on [kcchien/claude-code-statusline](https://github.com/kcchien/claude-code-statusline) (MIT); its license notice is in the header of `statusline.sh`.
+Based on [kcchien/claude-code-statusline](https://github.com/kcchien/claude-code-statusline). MIT licensed; the full notice is in the header of `statusline.sh`.

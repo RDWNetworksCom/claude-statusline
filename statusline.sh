@@ -14,7 +14,10 @@
 #   CLAUDE_STATUSLINE_SEP=...     separator (default /)
 #   COLORTERM=truecolor|24bit     set by most terminals; exact accent colour
 #
-# MIT License — Copyright (c) 2026 KC Chien
+# MIT License
+# Copyright (c) 2026 KC Chien
+# Copyright (c) 2026 RDW Networks (modifications)
+#
 # Permission is hereby granted, free of charge, to any person obtaining a copy
 # of this software and associated documentation files (the "Software"), to deal
 # in the Software without restriction, including without limitation the rights
