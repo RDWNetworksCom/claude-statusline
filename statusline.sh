@@ -60,10 +60,9 @@ if (( USE_TRUECOLOR )); then TERRA='\033[38;2;217;119;87m'; else TERRA='\033[38;
 BOLD='\033[1m'          # main values
 DIMT='\033[38;5;244m'  # secondary text: mid gray (readable on light and dark; SGR 2 faint was ignored)
 SEPC='\033[38;5;245m'    # separators, empty bar
-LBLUE='\033[38;5;33m'    # effort: low
-YELLOW='\033[38;5;178m'  # effort: high
-ORANGE='\033[38;5;208m'  # effort: xhigh, context >=90%, usage >=80%
-RED='\033[38;5;196m'     # effort: max, context 100%, usage >=95%
+YELLOW='\033[38;5;178m'  # worktree / agent tags
+ORANGE='\033[38;5;208m'  # context >=90%, usage >=80%
+RED='\033[38;5;196m'     # context 100%, usage >=95%
 ADD='\033[38;5;71m'      # lines added (muted green)
 DEL='\033[38;5;167m'     # lines removed (muted red)
 CYAN="$FG"; BLUE="$FG"; GRAY="$FG"; GREEN="$FG"; MAGENTA="$ORANGE"; PURPLE="$FG"; DIM="$SEPC"
@@ -163,14 +162,53 @@ parsed=$(echo "$input" | jq -r '
 
 model="${model_name:-─}"
 
-# Effort level (absent when the model doesn't support effort)
+# Effort level (absent when the model doesn't support effort).
+# Colours follow Claude Code's /effort picker; xhigh and max animate a marquee
+# that advances one step per second each time the status line redraws.
+
+# rgb R G B FALLBACK256 -> foreground escape (truecolor when available)
+rgb() {
+  if (( USE_TRUECOLOR )); then printf '\\033[38;2;%d;%d;%dm' "$1" "$2" "$3"
+  else printf '\\033[38;5;%dm' "$4"; fi
+}
+EFF_LOW=$(rgb 218 165 32 178)     # goldenrod
+EFF_MED=$(rgb 78 186 101 71)      # green
+EFF_HIGH=$(rgb 147 155 255 105)   # periwinkle (light blue/purple)
+EFF_XHIGH=$(rgb 175 95 255 135)   # purple
+EFF_SHINE="${BOLD}$(rgb 255 255 255 231)"
+RAINBOW=(
+  "$(rgb 255 85 85 203)"   "$(rgb 255 170 51 214)" "$(rgb 255 230 77 227)"
+  "$(rgb 102 221 102 77)"  "$(rgb 85 187 255 75)"  "$(rgb 136 119 255 99)"
+  "$(rgb 204 102 255 171)"
+)
+frame=${EPOCHSECONDS:-$(date +%s)}
+
+# xhigh: purple text with a white highlight sweeping across it
+marquee_shine() {
+  local text=$1 out="" i pos=$(( frame % (${#1} + 3) ))
+  for (( i = 0; i < ${#text}; i++ )); do
+    if (( i == pos )); then out+="${EFF_SHINE}${text:i:1}${RST}"
+    else out+="${EFF_XHIGH}${text:i:1}"; fi
+  done
+  printf '%s' "${out}${RST}"
+}
+
+# max: rainbow cycling through the letters
+marquee_rainbow() {
+  local text=$1 out="${BOLD}" i n=${#RAINBOW[@]}
+  for (( i = 0; i < ${#text}; i++ )); do
+    out+="${RAINBOW[(i - frame % n + n) % n]}${text:i:1}"
+  done
+  printf '%s' "${out}${RST}"
+}
+
 effort_section=""
 case "${effort_level:-}" in
-  low)    effort_section=" ${LBLUE}low${RST}" ;;
-  medium) effort_section=" ${DIMT}medium${RST}" ;;
-  high)   effort_section=" ${YELLOW}high${RST}" ;;
-  xhigh)  effort_section=" ${ORANGE}xhigh${RST}" ;;
-  max)    effort_section=" ${RED}max${RST}" ;;
+  low)    effort_section=" ${EFF_LOW}low${RST}" ;;
+  medium) effort_section=" ${EFF_MED}medium${RST}" ;;
+  high)   effort_section=" ${EFF_HIGH}high${RST}" ;;
+  xhigh)  effort_section=" $(marquee_shine xhigh)" ;;
+  max)    effort_section=" $(marquee_rainbow max)" ;;
   "")     ;;
   *)      effort_section=" ${GRAY}${effort_level}${RST}" ;;
 esac
@@ -226,6 +264,16 @@ bar+="${RST}"
 # Warning glyph
 ctx_warn=""
 if (( pct_int >= 90 )); then ctx_warn="${ctx_color}${S_WARN}${RST}"; fi
+
+# Auto-compact marker. The session JSON doesn't carry this, so read Claude Code's
+# config: on by default, off when autoCompactEnabled is false in ~/.claude.json
+# or DISABLE_AUTO_COMPACT / DISABLE_COMPACT is set.
+ctx_auto=""
+claude_cfg="${CLAUDE_CONFIG_DIR:-$HOME}/.claude.json"
+if [[ -z "${DISABLE_AUTO_COMPACT:-}${DISABLE_COMPACT:-}" ]] \
+   && ! grep -qE '"autoCompactEnabled"[[:space:]]*:[[:space:]]*false' "$claude_cfg" 2>/dev/null; then
+  ctx_auto=" ${DIMT}(auto)${RST}"
+fi
 
 # ═══════════════════════════════════════════════════════════════
 # Cost
@@ -361,7 +409,7 @@ fi
 # ═══════════════════════════════════════════════════════════════
 
 line1="${TERRA}${S_BRAND}${RST} ${BOLD}${CYAN}${model}${RST}${effort_section}"
-line1+="${SEP}${bar} ${BOLD}${pct_color}${pct_int}%${RST}${ctx_warn}"
+line1+="${SEP}${bar} ${BOLD}${pct_color}${pct_int}%${RST}${ctx_auto}${ctx_warn}"
 line1+="${SEP}${dur_section}${cost_color}${S_COST}\$${cost_fmt}${RST}"
 line1+="${rate_section}"
 
