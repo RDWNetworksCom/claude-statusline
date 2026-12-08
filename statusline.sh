@@ -163,8 +163,8 @@ parsed=$(echo "$input" | jq -r '
 model="${model_name:-─}"
 
 # Effort level (absent when the model doesn't support effort).
-# Colours follow Claude Code's /effort picker; xhigh and max animate a marquee
-# that advances one step per second each time the status line redraws.
+# Colours follow Claude Code's /effort picker. Static: the status line only
+# redraws on events (at most 1 Hz with refreshInterval), too slow to animate.
 
 # rgb R G B FALLBACK256 -> foreground escape (truecolor when available)
 rgb() {
@@ -175,29 +175,17 @@ EFF_LOW=$(rgb 218 165 32 178)     # goldenrod
 EFF_MED=$(rgb 78 186 101 71)      # green
 EFF_HIGH=$(rgb 147 155 255 105)   # periwinkle (light blue/purple)
 EFF_XHIGH=$(rgb 175 95 255 135)   # purple
-EFF_SHINE="${BOLD}$(rgb 255 255 255 231)"
 RAINBOW=(
   "$(rgb 255 85 85 203)"   "$(rgb 255 170 51 214)" "$(rgb 255 230 77 227)"
   "$(rgb 102 221 102 77)"  "$(rgb 85 187 255 75)"  "$(rgb 136 119 255 99)"
   "$(rgb 204 102 255 171)"
 )
-frame=${EPOCHSECONDS:-$(date +%s)}
 
-# xhigh: purple text with a white highlight sweeping across it
-marquee_shine() {
-  local text=$1 out="" i pos=$(( frame % (${#1} + 3) ))
-  for (( i = 0; i < ${#text}; i++ )); do
-    if (( i == pos )); then out+="${EFF_SHINE}${text:i:1}${RST}"
-    else out+="${EFF_XHIGH}${text:i:1}"; fi
-  done
-  printf '%s' "${out}${RST}"
-}
-
-# max: rainbow cycling through the letters
-marquee_rainbow() {
-  local text=$1 out="${BOLD}" i n=${#RAINBOW[@]}
-  for (( i = 0; i < ${#text}; i++ )); do
-    out+="${RAINBOW[(i - frame % n + n) % n]}${text:i:1}"
+# rainbow TEXT -> each letter a successive rainbow colour, spread across the palette
+rainbow() {
+  local text=$1 out="${BOLD}" i n=${#RAINBOW[@]} len=${#1}
+  for (( i = 0; i < len; i++ )); do
+    out+="${RAINBOW[i * (n - 1) / (len > 1 ? len - 1 : 1)]}${text:i:1}"
   done
   printf '%s' "${out}${RST}"
 }
@@ -207,8 +195,8 @@ case "${effort_level:-}" in
   low)    effort_section=" ${EFF_LOW}low${RST}" ;;
   medium) effort_section=" ${EFF_MED}medium${RST}" ;;
   high)   effort_section=" ${EFF_HIGH}high${RST}" ;;
-  xhigh)  effort_section=" $(marquee_shine xhigh)" ;;
-  max)    effort_section=" $(marquee_rainbow max)" ;;
+  xhigh)  effort_section=" ${BOLD}${EFF_XHIGH}xhigh${RST}" ;;
+  max)    effort_section=" $(rainbow max)" ;;
   "")     ;;
   *)      effort_section=" ${GRAY}${effort_level}${RST}" ;;
 esac

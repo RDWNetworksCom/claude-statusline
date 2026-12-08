@@ -16,7 +16,7 @@ Base text uses your terminal's default foreground, so it works on light and dark
 
 | Item | Colour |
 |---|---|
-| Effort | matches `/effort`: low = goldenrod, medium = green, high = periwinkle, xhigh = purple with a white highlight sweeping across, max = rainbow marquee (animations advance each time the line redraws) |
+| Effort | matches `/effort`: low = goldenrod, medium = green, high = periwinkle, xhigh = bold purple, max = rainbow |
 | Context | plain until 90% (orange), red at 100%; `(auto)` after the % when auto-compact is on |
 | 5h / 7d limits | plain until 80% (orange), red at 95% |
 
